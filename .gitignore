@@ -172,3 +172,10 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# Rust
+/target/
+
+# Advent of Code: puzzle inputs are not to be redistributed; session cookie is a secret
+/inputs/
+.aoc-session

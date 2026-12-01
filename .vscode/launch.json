@@ -1,0 +1,52 @@
+{
+	// Requires the CodeLLDB extension (vadimcn.vscode-lldb).
+	// "current day" configs use the open file: open src/solutions/y2026/dayNN.rs, set breakpoints, press F5.
+	"version": "0.2.0",
+	"configurations": [
+		{
+			"type": "lldb",
+			"request": "launch",
+			"name": "Debug current day (real input)",
+			"cargo": {
+				"args": ["build", "--bin=aoc", "--package=aoc"],
+				"filter": { "name": "aoc", "kind": "bin" }
+			},
+			"args": ["${fileDirnameBasename}", "${fileBasenameNoExtension}"],
+			"cwd": "${workspaceFolder}",
+			"sourceLanguages": ["rust"]
+		},
+		{
+			"type": "lldb",
+			"request": "launch",
+			"name": "Debug current day tests (example input)",
+			"cargo": {
+				"args": ["test", "--no-run", "--lib", "--package=aoc"],
+				"filter": { "name": "aoc", "kind": "lib" }
+			},
+			"args": [
+				"solutions::${fileDirnameBasename}::${fileBasenameNoExtension}::",
+				"--include-ignored",
+				"--nocapture",
+				"--test-threads=1"
+			],
+			"cwd": "${workspaceFolder}",
+			"sourceLanguages": ["rust"]
+		},
+		{
+			"type": "lldb",
+			"request": "launch",
+			"name": "Debug year/day…",
+			"cargo": {
+				"args": ["build", "--bin=aoc", "--package=aoc"],
+				"filter": { "name": "aoc", "kind": "bin" }
+			},
+			"args": ["${input:year}", "${input:day}"],
+			"cwd": "${workspaceFolder}",
+			"sourceLanguages": ["rust"]
+		}
+	],
+	"inputs": [
+		{ "id": "year", "type": "promptString", "description": "Year", "default": "2026" },
+		{ "id": "day", "type": "promptString", "description": "Day (1-25)", "default": "1" }
+	]
+}
