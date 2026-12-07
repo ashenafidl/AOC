@@ -94,9 +94,109 @@ pub fn part1(input: &str) -> impl std::fmt::Display {
 }
 
 pub fn part2(input: &str) -> impl std::fmt::Display {
-    let map = create_map(input);
-    let (x, y) = locate("X", &map);
+    let (x, y) = solve_linear(input, "X");
     format!("{x},{y}")
+}
+
+// Part 2: X is never defined, it only shows up on the right-hand side of rules,
+// so we can't "follow" it like in part 1. Instead, treat every rule as an
+// equation and solve them all together, like a system of equations in school:
+//
+//   N is at x,y          ->  N          = x,y
+//   N is dx,dy from F    ->  N - F      = dx,dy
+//   N is between A and B ->  2N - A - B = 0
+//
+// x and y are independent, so each row solves both at once: it holds the
+// coefficient of every location, followed by the x answer and the y answer.
+fn solve_linear(input: &str, target: &str) -> Coord {
+    let rules: Vec<(Location, Instruction)> = input.lines().filter_map(parse_line).collect();
+
+    // 1. Give every location (defined or only mentioned) its own column.
+    let mut column: HashMap<&str, usize> = HashMap::new();
+    for (name, instruction) in &rules {
+        let mut names = vec![name.as_str()];
+        match instruction {
+            Instruction::At { .. } => {}
+            Instruction::Offset { from, .. } => names.push(from),
+            Instruction::Between { first, second } => names.extend([first.as_str(), second]),
+        }
+        for name in names {
+            let next = column.len();
+            column.entry(name).or_insert(next);
+        }
+    }
+    let n = column.len();
+    let (x_col, y_col) = (n, n + 1);
+
+    // 2. Turn each rule into one row: [coefficients..., x answer, y answer].
+    let mut rows: Vec<Vec<f64>> = Vec::new();
+    for (name, instruction) in &rules {
+        let mut row = vec![0.0; n + 2];
+        match instruction {
+            Instruction::At { x, y } => {
+                row[column[name.as_str()]] += 1.0;
+                row[x_col] = *x as f64;
+                row[y_col] = *y as f64;
+            }
+            Instruction::Offset { dx, dy, from } => {
+                row[column[name.as_str()]] += 1.0;
+                row[column[from.as_str()]] -= 1.0;
+                row[x_col] = *dx as f64;
+                row[y_col] = *dy as f64;
+            }
+            Instruction::Between { first, second } => {
+                row[column[name.as_str()]] += 2.0;
+                row[column[first.as_str()]] -= 1.0;
+                row[column[second.as_str()]] -= 1.0;
+            }
+        }
+        rows.push(row);
+    }
+
+    // 3. Gaussian elimination. For each column, pick a row that has it, scale
+    //    that row so the column is 1, then subtract it from every other row so
+    //    the column becomes 0 everywhere else. At the end, the row that "owns" a
+    //    column reads: 1 * location = x answer, y answer.
+    let mut owner_row: Vec<Option<usize>> = vec![None; n];
+    let mut next_row = 0;
+    for col in 0..n {
+        // Use the row with the biggest value in this column (keeps floats accurate).
+        let Some(best) = (next_row..rows.len())
+            .max_by(|&a, &b| rows[a][col].abs().total_cmp(&rows[b][col].abs()))
+        else {
+            break; // every row is used up
+        };
+        if rows[best][col].abs() < 1e-9 {
+            continue; // nothing pins this location down
+        }
+        rows.swap(next_row, best);
+
+        let scale = rows[next_row][col];
+        for value in rows[next_row].iter_mut() {
+            *value /= scale;
+        }
+
+        let pivot = rows[next_row].clone();
+        for (i, row) in rows.iter_mut().enumerate() {
+            let factor = row[col];
+            if i == next_row || factor.abs() < 1e-12 {
+                continue;
+            }
+            for c in 0..n + 2 {
+                row[c] -= factor * pivot[c];
+            }
+        }
+
+        owner_row[col] = Some(next_row);
+        next_row += 1;
+    }
+
+    // 4. Read the answer from the row that owns the target's column.
+    let row = owner_row[column[target]].expect("the target's location can't be determined");
+    (
+        rows[row][x_col].round() as i64,
+        rows[row][y_col].round() as i64,
+    )
 }
 
 #[cfg(test)]
