@@ -144,10 +144,4 @@ mod tests {
     fn part1_example() {
         assert_eq!(part1(EXAMPLE).to_string(), "6");
     }
-
-    #[test]
-    #[ignore = "fill in EXAMPLE and expected answer"]
-    fn part2_example() {
-        assert_eq!(part2(EXAMPLE).to_string(), "12,22");
-    }
 }
