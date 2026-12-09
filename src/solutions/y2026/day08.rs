@@ -1,40 +1,72 @@
-fn get_password(
-    seed: &str,
-    start: usize,
-    length: usize,
-    step: usize,
-    required_length: usize,
-) -> String {
-    if seed.len() >= required_length {
-        return seed[start - 1..required_length - 1].to_string();
+fn block_index(offset: u64) -> u64 {
+    let mut k = ((1 + (1 + 8 * offset as u128).isqrt()) / 2) as u64;
+    while k * (k - 1) / 2 > offset {
+        k -= 1;
     }
 
-    let reversed_part: String = seed[step - 1..step - 1 + step].chars().rev().collect();
+    while (k + 1) * k / 2 <= offset {
+        k += 1;
+    }
 
-    let new_seed = seed.to_string() + &reversed_part;
+    k
+}
 
-    get_password(&new_seed, start, length, step + 1, required_length)
+fn char_at(seed: &[u8], mut p: u64) -> u8 {
+    let n = seed.len() as u64;
+    while p >= n {
+        let m = p - n;
+        let k = block_index(m);
+        let o = m - k * (k - 1) / 2;
+        p = 2 * k - 2 - o;
+    }
+    seed[p as usize]
+}
+
+fn get_params(input: &str) -> (&str, u64, u64) {
+    let mut lines = input.lines();
+
+    let seed = lines.next().unwrap().split_once("Seed: ").unwrap().1.trim();
+    let start: u64 = lines
+        .next()
+        .unwrap()
+        .split_once("Password start: ")
+        .unwrap()
+        .1
+        .trim()
+        .parse()
+        .unwrap();
+    let length: u64 = lines
+        .next()
+        .unwrap()
+        .split_once("Password length: ")
+        .unwrap()
+        .1
+        .trim()
+        .parse()
+        .unwrap();
+
+    (seed, start, length)
 }
 
 pub fn part1(input: &str) -> impl std::fmt::Display {
-    let lines: Vec<&str> = input.lines().collect();
+    let (seed, start, length) = get_params(input);
 
-    let (_, seed) = lines[0].split_once("Seed: ").unwrap();
-
-    let (_, start) = lines[1].split_once("Password start: ").unwrap();
-    let start: usize = start.trim().parse().unwrap();
-
-    let (_, length) = lines[2].split_once("Password length: ").unwrap();
-    let length: usize = length.trim().parse().unwrap();
-
-    let required_length = start + length;
-
-    get_password(seed, start, length, 1, required_length)
+    let seed = seed.as_bytes();
+    (start - 1..start - 1 + length)
+        .map(|p| char_at(seed, p) as char)
+        .collect::<String>()
 }
 
 pub fn part2(input: &str) -> impl std::fmt::Display {
-    let _ = input;
-    0
+    let offset: u64 = 100_000_000_000_000;
+
+    let (seed, start, length) = get_params(input);
+    let first = start + offset - 1;
+
+    let seed = seed.as_bytes();
+    (first..first + length)
+        .map(|p| char_at(seed, p) as char)
+        .collect::<String>()
 }
 
 #[cfg(test)]
@@ -53,8 +85,7 @@ Password length: 8
     }
 
     #[test]
-    #[ignore = "fill in EXAMPLE and expected answer"]
     fn part2_example() {
-        assert_eq!(part2(EXAMPLE).to_string(), "");
+        assert_eq!(part2(EXAMPLE).to_string(), "edebcaac");
     }
 }
